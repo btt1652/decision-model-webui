@@ -1876,6 +1876,15 @@
 
   // ── Request Preview ──
   function buildRequestPayload() {
+    // If there's a persisted/edited request JSON, use it
+    if (editedRequestJSON) {
+      try {
+        return JSON.parse(editedRequestJSON);
+      } catch {
+        // Invalid JSON, fall through to form-based build
+      }
+    }
+
     const payload = {
       model: dom.modelInput.value.trim() || state.model,
       state: dom.stateInput.value.trim(),
@@ -1943,10 +1952,10 @@
     const payload = buildRequestPayload();
     const jsonStr = JSON.stringify(payload, null, 2);
     if (!isEditingRequest) {
-      editedRequestJSON = jsonStr;
+      // In view mode: always show current JSON (form or persisted)
       dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(jsonStr);
     } else {
-      // Only update textarea if user hasn't started editing
+      // In edit mode: sync textarea only if user hasn't typed
       if (dom.requestJsonPreview.value === editedRequestJSON || !dom.requestJsonPreview.value.trim()) {
         dom.requestJsonPreview.value = jsonStr;
         editedRequestJSON = jsonStr;
