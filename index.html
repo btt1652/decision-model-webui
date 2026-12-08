@@ -2181,31 +2181,6 @@
   dom.btnClear.addEventListener('click', clearAll);
   dom.btnUploadImage.addEventListener('click', () => dom.fileInput.click());
   dom.fileInput.addEventListener('change', handleFileUpload);
-
-  // Paste image from clipboard (Ctrl+V)
-  document.addEventListener('paste', async (e) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        e.preventDefault();
-        if (!state.modelSupportsImages) {\
-          showToast('⚠ This model does not support images');
-          return;
-        }
-        const file = item.getAsFile();
-        if (!file) continue;
-        const base64 = await readFileAsBase64(file);
-        state.images.push(base64);
-        renderImagePreviews();
-        updateRequestPreview();
-        saveFormState();
-        showToast('Image pasted from clipboard');
-        break;
-      }
-    }
-  });
-
   dom.btnAddUrl.addEventListener('click', handleAddImageUrl);
   dom.imageUrlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleAddImageUrl(); });
 
