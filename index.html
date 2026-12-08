@@ -529,6 +529,13 @@
     letter-spacing: 0.3px;
   }
 
+  .request-json-container {
+    position: relative;
+    height: 65vh;
+    min-height: 100px;
+    max-height: 90vh;
+  }
+
   .request-json {
     background: var(--bg-primary);
     border: 1px solid var(--border);
@@ -537,13 +544,26 @@
     font-family: var(--font-mono);
     font-size: 10px;
     line-height: 1.5;
-    height: 65vh;
+    height: 100%;
     min-height: 100px;
     max-height: 90vh;
     overflow-y: auto;
     white-space: pre-wrap;
     word-break: break-all;
     resize: vertical;
+  }
+
+  .request-json#requestJsonPreview {
+    /* textarea style for edit mode */
+    width: 100%;
+    box-sizing: border-box;
+    color: var(--text-primary);
+    outline: none;
+  }
+
+  .request-json#requestJsonPreviewView {
+    /* pre style for view mode */
+    margin: 0;
   }
 
   .json-key { color: var(--json-key); }
@@ -1034,10 +1054,14 @@
   <div class="panel panel-middle">
     <div class="middle-panel-header">
       <span>Request JSON</span>
+      <button class="btn btn-sm btn-secondary" id="btnEditRequest" title="Edit request JSON">✏ Edit</button>
       <button class="btn btn-sm btn-secondary" id="btnCopyRequest" title="Copy request JSON">📋 Copy</button>
     </div>
     <div class="middle-panel-body">
-      <div class="request-json" id="requestJsonPreview">{}</div>
+      <div class="request-json-container">
+        <textarea class="request-json" id="requestJsonPreview" style="display:none;"></textarea>
+        <pre class="request-json" id="requestJsonPreviewView">{}</pre>
+      </div>
 
       <div class="curl-section">
         <div class="request-preview-header">
@@ -1110,6 +1134,7 @@
     fileInput: $('#fileInput'),
     imageUrlInput: $('#imageUrlInput'),
     requestJsonPreview: $('#requestJsonPreview'),
+    requestJsonPreviewView: $('#requestJsonPreviewView'),
     responseOutput: $('#responseOutput'),
     responseMeta: $('#responseMeta'),
     metaStatus: $('#metaStatus'),
@@ -1124,6 +1149,7 @@
     btnAddUrl: $('#btnAddUrl'),
     btnAddQuestion: $('#btnAddQuestion'),
     questionsContainer: $('#questionsContainer'),
+    btnEditRequest: $('#btnEditRequest'),
     btnCopyRequest: $('#btnCopyRequest'),
     btnCopyResponse: $('#btnCopyResponse'),
     btnCopyCurl: $('#btnCopyCurl'),
@@ -1915,29 +1941,60 @@
 
   function updateRequestPreview() {
     const payload = buildRequestPayload();
-    dom.requestJsonPreview.innerHTML = syntaxHighlightJSON(payload);
+    const jsonStr = JSON.stringify(payload, null, 2);
+    if (!isEditingRequest) {
+      dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(jsonStr);
+    } else {
+      dom.requestJsonPreview.value = jsonStr;
+    }
     if (dom.curlOutput) {
       dom.curlOutput.textContent = buildCurlCommand();
     }
   }
 
   function buildCurlCommand() {
-    const payload = buildRequestPayload();
-    const requestBody = buildRequestBody(payload);
+    let requestBody;
+    if (isEditingRequest && dom.requestJsonPreview.value.trim()) {
+      try {
+        requestBody = JSON.parse(dom.requestJsonPreview.value);
+      } catch {
+        requestBody = buildRequestBody(buildRequestPayload());
+      }
+    } else {
+      const payload = buildRequestPayload();
+      requestBody = buildRequestBody(payload);
+    }
     const jsonStr = JSON.stringify(requestBody);
     const url = getApiUrl();
     const headers = getHeaders();
     const headerStr = Object.entries(headers)
-      .map(([k, v]) => `  -H "${k}: ${v}"`).join(' \\n');
-    return `curl ${url} \\n${headerStr} \\n  -d '${jsonStr}'`;
+      .map(([k, v]) => `  -H "${k}: ${v}"`).join(' \n');
+    return `curl ${url} \n${headerStr} \n  -d '${jsonStr}'`;
   }
 
   // ── Send Request ──
   async function sendRequest() {
-    const payload = buildRequestPayload();
-    if (!payload.state && Object.keys(payload.questions).length === 0) {
-      showToast('Enter a state and at least one question');
-      return;
+    let payload, requestBody;
+
+    if (isEditingRequest && dom.requestJsonPreview.value.trim()) {
+      // Use edited request body directly
+      try {
+        requestBody = JSON.parse(dom.requestJsonPreview.value);
+        payload = requestBody;
+      } catch (e) {
+        showToast('Invalid JSON in editor — using current form');
+        payload = buildRequestPayload();
+        requestBody = buildRequestBody(payload);
+      }
+    } else {
+      payload = buildRequestPayload();
+      if (!payload.state && Object.keys(payload.questions).length === 0) {
+        showToast('Enter a state and at least one question');
+        dom.btnSend.disabled = false;
+        dom.btnSend.textContent = '▶ Send';
+        return;
+      }
+      requestBody = buildRequestBody(payload);
     }
 
     dom.btnSend.disabled = true;
@@ -1945,7 +2002,6 @@
     setStatus('connected', 'Sending…');
 
     const startTime = performance.now();
-    const requestBody = buildRequestBody(payload);
     const url = getApiUrl();
     const headers = getHeaders();
 
@@ -2128,6 +2184,36 @@
     state.questions.push(createQuestionTemplate());
     renderQuestions();
     updateRequestPreview();
+  });
+
+  // Toggle edit/view mode for request JSON
+  let isEditingRequest = false;
+  dom.btnEditRequest.addEventListener('click', () => {
+    isEditingRequest = !isEditingRequest;
+    if (isEditingRequest) {
+      dom.requestJsonPreviewView.style.display = 'none';
+      dom.requestJsonPreview.style.display = 'block';
+      dom.requestJsonPreview.value = dom.requestJsonPreviewView.textContent;
+      dom.requestJsonPreview.focus();
+      dom.btnEditRequest.textContent = '📋 View';
+      dom.btnEditRequest.title = 'Switch to view mode';
+    } else {
+      dom.requestJsonPreview.style.display = 'none';
+      dom.requestJsonPreviewView.style.display = 'block';
+      try {
+        const edited = JSON.parse(dom.requestJsonPreview.value);
+        // Update the request body for the next send
+        state.editedRequestBody = edited;
+        dom.requestJsonPreviewView.textContent = JSON.stringify(edited, null, 2);
+        dom.btnEditRequest.textContent = '✏ Edit';
+        dom.btnEditRequest.title = 'Edit request JSON';
+        showToast('Request JSON updated');
+      } catch (e) {
+        // Revert to last valid JSON
+        showToast('Invalid JSON — reverted');
+        isEditingRequest = true;
+      }
+    }
   });
 
   dom.btnCopyRequest.addEventListener('click', () => {
