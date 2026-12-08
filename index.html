@@ -1979,10 +1979,10 @@
     let payload, requestBody;
 
     if (isEditingRequest && dom.requestJsonPreview.value.trim()) {
-      // Use edited request body directly
+      // Use edited request body, but process through buildRequestBody for format correction
       try {
-        requestBody = JSON.parse(dom.requestJsonPreview.value);
-        payload = requestBody;
+        payload = JSON.parse(dom.requestJsonPreview.value);
+        requestBody = buildRequestBody(payload);
       } catch (e) {
         showToast('Invalid JSON in editor — using current form');
         payload = buildRequestPayload();
