@@ -1952,14 +1952,18 @@
     const payload = buildRequestPayload();
     const jsonStr = JSON.stringify(payload, null, 2);
     if (!isEditingRequest) {
-      // In view mode: always show current JSON (form or persisted)
+      // In view mode: always show current JSON
+      editedRequestJSON = jsonStr;
       dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(jsonStr);
+      // If user hasn't manually edited the JSON, persist the form-based JSON
+      if (!userEditedJSON) {
+        localStorage.setItem('decision-model-request-json', editedRequestJSON);
+      }
     } else {
       // In edit mode: sync textarea only if user hasn't typed
       if (dom.requestJsonPreview.value === editedRequestJSON || !dom.requestJsonPreview.value.trim()) {
         dom.requestJsonPreview.value = jsonStr;
         editedRequestJSON = jsonStr;
-        localStorage.setItem('decision-model-request-json', editedRequestJSON);
       }
     }
     if (dom.curlOutput) {
@@ -2203,6 +2207,7 @@
 
   // Toggle edit/view mode for request JSON
   let isEditingRequest = false;
+  let userEditedJSON = false;
   let editedRequestJSON = '';
   dom.btnEditRequest.addEventListener('click', () => {
     isEditingRequest = !isEditingRequest;
@@ -2223,6 +2228,7 @@
         const edited = JSON.parse(dom.requestJsonPreview.value);
         editedRequestJSON = JSON.stringify(edited, null, 2);
         localStorage.setItem('decision-model-request-json', editedRequestJSON);
+        userEditedJSON = true;
         dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(editedRequestJSON);
         dom.btnEditRequest.textContent = '✏ Edit';
         dom.btnEditRequest.title = 'Edit request JSON';
@@ -2232,6 +2238,11 @@
         isEditingRequest = true;
       }
     }
+  });
+
+  // Mark user as editing when they type in the textarea
+  dom.requestJsonPreview.addEventListener('input', () => {
+    userEditedJSON = true;
   });
 
   dom.btnCopyRequest.addEventListener('click', () => {
@@ -2370,6 +2381,31 @@
     setupDivider(dom.panelDivider2, middlePanel, rightPanel, leftPanel);
   })();
 
+  // ── Sync form fields from a JSON payload ──
+  function syncFormFromJSON(payload) {
+    if (payload.model) dom.modelInput.value = payload.model;
+    if (payload.state) dom.stateInput.value = payload.state;
+    if (payload.images && Array.isArray(payload.images)) {
+      state.images = payload.images;
+      renderImagePreviews();
+    }
+    if (payload.questions && typeof payload.questions === 'object') {
+      // Clear existing questions
+      state.questions = [];
+      for (const [name, q] of Object.entries(payload.questions)) {
+        state.questions.push({
+          name,
+          type: q.type,
+          instructions: q.instructions,
+          criteria: q.criteria || []
+        });
+      }
+      renderQuestions();
+    }
+    state.modelSupportsImages = modelSupportsImages(dom.modelInput.value);
+    updateImageSection();
+  }
+
   // ── Init ──
   // Load saved config
   loadSavedConfig();
@@ -2379,6 +2415,8 @@
     const savedRequestJSON = localStorage.getItem('decision-model-request-json');
     if (savedRequestJSON) {
       editedRequestJSON = savedRequestJSON;
+      // Sync form fields from persisted JSON
+      syncFormFromJSON(JSON.parse(editedRequestJSON));
     }
   } catch {}
 
