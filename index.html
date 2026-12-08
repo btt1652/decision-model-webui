@@ -2202,12 +2202,12 @@
       dom.requestJsonPreviewView.style.display = 'block';
       try {
         const edited = JSON.parse(dom.requestJsonPreview.value);
-        // Update the request body for the next send
-        state.editedRequestBody = edited;
-        dom.requestJsonPreviewView.textContent = JSON.stringify(edited, null, 2);
+        // Reformat and syntax highlight the JSON
+        const formatted = JSON.stringify(edited, null, 2);
+        dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(formatted);
         dom.btnEditRequest.textContent = '✏ Edit';
         dom.btnEditRequest.title = 'Edit request JSON';
-        showToast('Request JSON updated');
+        showToast('Request JSON reformatted');
       } catch (e) {
         // Revert to last valid JSON
         showToast('Invalid JSON — reverted');
