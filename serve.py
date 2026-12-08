@@ -56,18 +56,11 @@ def watch_for_changes(directory, interval=1.0):
 
 
 def main():
-    port = PORT
-    if len(sys.argv) > 1:
-        try:
-            port = int(sys.argv[1])
-        except ValueError:
-            pass
-    if "-p" in sys.argv:
-        try:
-            idx = sys.argv.index("-p")
-            port = int(sys.argv[idx + 1])
-        except (ValueError, IndexError):
-            pass
+    import argparse
+    parser = argparse.ArgumentParser(description="Hot-reload dev server for the Decision Model Playground")
+    parser.add_argument("-p", "--port", type=int, default=PORT, help="Port to serve on (default: 8080)")
+    parser.add_argument("--host", default="127.0.0.1", help="Host to bind to (default: 127.0.0.1, use 0.0.0.0 for network access)")
+    args = parser.parse_args()
 
     handler = http.server.SimpleHTTPRequestHandler
     handler.directory = DIRECTORY
@@ -80,8 +73,8 @@ def main():
     )
     watcher.start()
 
-    server = http.server.HTTPServer(("127.0.0.1", port), handler)
-    print(f"Serving http://localhost:{port}/  (directory: {DIRECTORY})")
+    server = http.server.HTTPServer((args.host, args.port), handler)
+    print(f"Serving http://{args.host}:{args.port}/  (directory: {DIRECTORY})")
     print("Watching for file changes… (Ctrl+C to stop)\n")
     try:
         server.serve_forever()

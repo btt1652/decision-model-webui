@@ -99,20 +99,6 @@
     white-space: nowrap;
   }
 
-  #modelSelect {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 5px 8px;
-    font-size: 12px;
-    font-family: var(--font-mono);
-    outline: none;
-    cursor: pointer;
-    min-width: 180px;
-  }
-  #modelSelect:focus { border-color: var(--accent); }
-
   .endpoint-badge {
     font-size: 11px;
     font-family: var(--font-mono);
@@ -378,6 +364,16 @@
     border-radius: var(--radius);
     padding: 10px;
     margin-bottom: 12px;
+  }
+
+  .image-warning {
+    font-size: 10px;
+    color: var(--red);
+    background: rgba(248,81,73,0.1);
+    border: 1px solid rgba(248,81,73,0.3);
+    border-radius: 4px;
+    padding: 4px 8px;
+    margin-bottom: 6px;
   }
 
   .image-section .section-title {
@@ -819,6 +815,71 @@
     .panel-right { width: 100%; height: 35%; }
   }
 
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .modal-header h2 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+  .modal-close:hover { color: var(--text-primary); background: var(--bg-tertiary); }
+
+  .modal-body {
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .provider-config { animation: fadeIn 0.2s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
   /* ── Toast ── */
   .toast {
     position: fixed;
@@ -831,7 +892,7 @@
     padding: 7px 14px;
     border-radius: var(--radius);
     font-size: 12px;
-    z-index: 1000;
+    z-index: 3000;
     opacity: 0;
     transition: opacity 0.3s;
     pointer-events: none;
@@ -844,14 +905,76 @@
 <header>
   <div class="header-left"><h1><span class="icon">🧠</span> Decision Model Playground</h1></div>
   <div class="header-center">
-    <span class="status-dot" id="statusDot" title="Ollama status"></span>
+    <span class="status-dot" id="statusDot" title="Server status"></span>
     <span class="status-text" id="statusText">Checking…</span>
-    <span class="endpoint-badge">/v1/systemone</span>
-    <select id="modelSelect" title="Select model">
-      <option value="">Loading models…</option>
-    </select>
+    <span class="endpoint-badge" id="endpointBadge">—</span>
+    <button class="btn btn-sm btn-secondary" id="btnConfig" title="Configure API endpoint">⚙ Config</button>
   </div>
 </header>
+
+<!-- Config Modal -->
+<div class="modal-overlay" id="configModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>API Configuration</h2>
+      <button class="modal-close" id="configModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Provider</label>
+        <select id="providerSelect">
+          <option value="ollama">Ollama</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="custom">Custom OpenAI-Compatible</option>
+        </select>
+      </div>
+
+      <div id="ollamaConfig" class="provider-config">
+        <div class="form-group">
+          <label for="ollamaBaseUrl">Server URL</label>
+          <input type="url" id="ollamaBaseUrl" placeholder="http://localhost:11434">
+          <div class="param-hint">Your local Ollama server address</div>
+        </div>
+      </div>
+
+      <div id="openrouterConfig" class="provider-config" style="display:none;">
+        <div class="form-group">
+          <label for="openrouterApiKey">API Key</label>
+          <input type="password" id="openrouterApiKey" placeholder="sk-or-v1-...">
+          <div class="param-hint">Get your key from <a href="https://openrouter.ai/keys" target="_blank" style="color:var(--accent);">openrouter.ai/keys</a></div>
+        </div>
+      </div>
+
+      <div id="customConfig" class="provider-config" style="display:none;">
+        <div class="form-group">
+          <label for="customBaseUrl">Base URL</label>
+          <input type="url" id="customBaseUrl" placeholder="http://localhost:8000">
+        </div>
+        <div class="form-group">
+          <label for="customEndpoint">API Endpoint</label>
+          <input type="text" id="customEndpoint" value="/v1/chat/completions" placeholder="/v1/chat/completions">
+        </div>
+        <div class="form-group">
+          <label for="customApiKey">API Key (optional)</label>
+          <input type="password" id="customApiKey" placeholder="Bearer token or leave empty">
+        </div>
+        <div class="form-group">
+          <label for="customHeaders">Extra Headers (JSON)</label>
+          <textarea id="customHeaders" rows="3" placeholder='{"Authorization": "Bearer ...", "X-Custom": "value"}'></textarea>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <button class="btn btn-secondary btn-sm" id="btnTestConnection">Test Connection</button>
+        <span id="testResult" style="margin-left:8px;font-size:11px;"></span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="configCancel">Cancel</button>
+      <button class="btn btn-primary" id="configSave">Save</button>
+    </div>
+  </div>
+</div>
 
 <div class="main">
   <!-- ── LEFT PANEL: Request ── -->
@@ -888,6 +1011,7 @@
       <!-- Images -->
       <div class="image-section">
         <div class="section-title">📎 Images (Clef models only)</div>
+        <div id="imageWarning" class="image-warning" style="display:none;">⚠ This model does not support images. Images will be stripped from the request.</div>
         <div class="image-actions">
           <button class="btn btn-secondary" id="btnUploadImage">Upload Files</button>
           <input type="file" id="fileInput" accept="image/*" multiple>
@@ -962,7 +1086,17 @@
     images: [],
     questions: [],
     lastResponse: null,
-    ollamaBase: 'http://localhost:11434'
+    modelSupportsImages: true,
+    config: {
+      provider: 'openrouter',
+      ollama: {
+        baseUrl: 'http://localhost:11434'
+      },
+      openrouter: {
+        apiKey: ''
+      },
+
+    }
   };
 
   // ── DOM refs ──
@@ -970,7 +1104,6 @@
   const $$ = (sel) => document.querySelectorAll(sel);
 
   const dom = {
-    modelSelect: $('#modelSelect'),
     modelInput: $('#modelInput'),
     stateInput: $('#stateInput'),
     imagePreviews: $('#imagePreviews'),
@@ -997,6 +1130,26 @@
     panelDivider1: $('#panelDivider1'),
     panelDivider2: $('#panelDivider2'),
     curlOutput: $('#curlOutput'),
+    // Config modal
+    configModal: $('#configModal'),
+    btnConfig: $('#btnConfig'),
+    configModalClose: $('#configModalClose'),
+    configCancel: $('#configCancel'),
+    configSave: $('#configSave'),
+    providerSelect: $('#providerSelect'),
+    ollamaConfig: $('#ollamaConfig'),
+    openrouterConfig: $('#openrouterConfig'),
+    ollamaBaseUrl: $('#ollamaBaseUrl'),
+    openrouterApiKey: $('#openrouterApiKey'),
+    customConfig: $('#customConfig'),
+    customBaseUrl: $('#customBaseUrl'),
+    customEndpoint: $('#customEndpoint'),
+    customApiKey: $('#customApiKey'),
+    customHeaders: $('#customHeaders'),
+
+    btnTestConnection: $('#btnTestConnection'),
+    testResult: $('#testResult'),
+    endpointBadge: $('#endpointBadge'),
   };
 
   // ── Toast ──
@@ -1008,41 +1161,261 @@
     toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2200);
   }
 
-  // ── Ollama Health Check ──
-  async function checkOllama() {
+  // ── Connection Check ──
+  async function checkConnection() {
+    const c = state.config;
+    setStatus('connected', 'Checking…');
+    dom.testResult.textContent = 'Testing…';
+    dom.testResult.style.color = 'var(--text-secondary)';
+
     try {
-      const res = await fetch(`${state.ollamaBase}/api/tags`, { signal: AbortSignal.timeout(3000) });
-      if (res.ok) {
-        const data = await res.json();
-        populateModels(data.models || []);
-        setStatus('connected', `Ollama ready (${(data.models || []).length} model(s))`);
-        return true;
+      let url, headers;
+      if (c.provider === 'ollama') {
+        url = `${c.ollama.baseUrl}/api/tags`;
+        headers = { 'Content-Type': 'application/json' };
+      } else if (c.provider === 'openrouter') {
+        url = 'https://openrouter.ai/api/v1/models';
+        headers = getHeaders();
+      } else {
+        url = `${c.custom.baseUrl}/models`;
+        headers = getHeaders();
       }
-    } catch (e) { /* Ollama not reachable */ }
-    setStatus('error', 'Cannot reach Ollama');
-    return false;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch(url, { headers, signal: controller.signal, mode: 'cors' });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        setStatus('connected', `${c.provider} ready`);
+        dom.testResult.textContent = '✓ Connected';
+        dom.testResult.style.color = 'var(--green)';
+      } else {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch (err) {
+      setStatus('error', `${c.provider} unreachable`);
+      dom.testResult.textContent = `✗ ${err.message}`;
+      dom.testResult.style.color = 'var(--red)';
+    }
   }
 
-  function populateModels(models) {
-    dom.modelSelect.innerHTML = '';
-    if (models.length === 0) {
-      dom.modelSelect.innerHTML = '<option value="">No models found</option>';
-      return;
-    }
-    models.forEach(m => {
-      const opt = document.createElement('option');
-      opt.value = m.name;
-      const sizeStr = m.size ? ` (${(m.size / 1e9).toFixed(1)} GB)` : '';
-      opt.textContent = m.name + sizeStr;
-      if (m.name === state.model) opt.selected = true;
-      dom.modelSelect.appendChild(opt);
-    });
-    dom.modelInput.value = state.model;
+  // Keep backward compat alias
+  const checkOllama = checkConnection;
+
+  // ── Model Image Support Detection ──
+  function modelSupportsImages(modelName) {
+    if (!modelName) return false;
+    const name = modelName.toLowerCase();
+    // Mercury Decide does not support images
+    if (name.includes('mercury')) return false;
+    // Default: assume image support (most modern models support images)
+    return true;
   }
 
   function setStatus(status, text) {
     dom.statusDot.className = 'status-dot' + (status === 'connected' ? ' connected' : status === 'error' ? ' error' : '');
     dom.statusText.textContent = text;
+  }
+
+  // ── Config Helpers ──
+  function getApiUrl() {
+    const c = state.config;
+    if (c.provider === 'ollama') {
+      return `${c.ollama.baseUrl}/v1/systemone`;
+    } else if (c.provider === 'openrouter') {
+      return 'https://openrouter.ai/api/alpha/decisions';
+    } else {
+      return `${c.custom.baseUrl}${c.custom.endpoint}`;
+    }
+  }
+
+  function getHeaders() {
+    const c = state.config;
+    const headers = { 'Content-Type': 'application/json' };
+    if (c.provider === 'openrouter' && c.openrouter.apiKey) {
+      headers['Authorization'] = `Bearer ${c.openrouter.apiKey}`;
+      headers['HTTP-Referer'] = window.location.origin;
+      headers['X-Title'] = 'Decision Model Playground';
+    } else if (c.provider === 'custom' && c.custom.apiKey) {
+      headers['Authorization'] = c.custom.apiKey.startsWith('Bearer ') 
+        ? c.custom.apiKey 
+        : `Bearer ${c.custom.apiKey}`;
+    }
+    if (c.provider === 'custom' && c.custom.headers) {
+      Object.assign(headers, c.custom.headers);
+    }
+    return headers;
+  }
+
+  function buildRequestBody(payload) {
+    const c = state.config;
+    if (c.provider === 'ollama') {
+      // Ollama native /api/chat format
+      const messages = [];
+      if (payload.state) {
+        messages.push({ role: 'system', content: payload.state });
+      }
+      const userContent = [];
+      if (payload.images && payload.images.length > 0) {
+        payload.images.forEach(img => {
+          userContent.push({ type: 'image', image: img });
+        });
+      }
+      if (payload.questions) {
+        userContent.push({ type: 'text', text: JSON.stringify(payload.questions, null, 2) });
+      }
+      if (userContent.length > 0) {
+        messages.push({ role: 'user', content: userContent.length === 1 ? userContent[0].text : userContent });
+      }
+      return {
+        model: payload.model,
+        messages,
+        stream: false
+      };
+    } else if (c.provider === 'openrouter') {
+      // OpenRouter Decisions API format
+      // state is an array: [text, ...image_content_objects]
+      const state = [];
+      if (payload.state) {
+        state.push(payload.state);
+      }
+      if (payload.images && payload.images.length > 0) {
+        payload.images.forEach(img => {
+          state.push({ type: 'image_url', image_url: { url: `data:image/png;base64,${img}` } });
+        });
+      }
+      return {
+        model: payload.model,
+        state,
+        questions: payload.questions || {}
+      };
+    } else {
+      // Custom provider: pass through as-is
+      return payload;
+    }
+  }
+
+  function parseResponse(data) {
+    const c = state.config;
+    if (c.provider === 'ollama') {
+      // Ollama returns the answer directly in data.message.content or data.response
+      const content = data.message?.content || data.response;
+      if (content) {
+        try {
+          return JSON.parse(content);
+        } catch {
+          return { answers: {}, raw: content };
+        }
+      }
+      return data;
+    } else if (c.provider === 'openrouter') {
+      // OpenRouter Decisions API returns { answers: { qId: { type, value } } }
+      return data;
+    } else {
+      // Custom provider: pass through as-is
+      return data;
+    }
+  }
+
+  // ── Config Modal ──
+  function loadConfigToUI() {
+    const c = state.config;
+    dom.providerSelect.value = c.provider;
+    dom.ollamaBaseUrl.value = c.ollama.baseUrl;
+    dom.openrouterApiKey.value = c.openrouter.apiKey;
+    dom.customBaseUrl.value = c.custom.baseUrl;
+    dom.customEndpoint.value = c.custom.endpoint;
+    dom.customApiKey.value = c.custom.apiKey;
+    dom.customHeaders.value = JSON.stringify(c.custom.headers, null, 2);
+    showProviderConfig(c.provider);
+  }
+
+  function showProviderConfig(provider) {
+    dom.ollamaConfig.style.display = provider === 'ollama' ? 'block' : 'none';
+    dom.openrouterConfig.style.display = provider === 'openrouter' ? 'block' : 'none';
+    dom.customConfig.style.display = provider === 'custom' ? 'block' : 'none';
+  }
+
+  function saveConfigFromUI() {
+    const c = state.config;
+    c.provider = dom.providerSelect.value;
+    c.ollama.baseUrl = dom.ollamaBaseUrl.value;
+    c.openrouter.apiKey = dom.openrouterApiKey.value;
+    c.custom.baseUrl = dom.customBaseUrl.value;
+    c.custom.endpoint = dom.customEndpoint.value;
+    c.custom.apiKey = dom.customApiKey.value;
+    try {
+      c.custom.headers = JSON.parse(dom.customHeaders.value || '{}');
+    } catch {
+      c.custom.headers = {};
+    }
+    
+    // Save to localStorage
+    localStorage.setItem('decision-model-config', JSON.stringify(c));
+    
+    // Update endpoint badge
+    dom.endpointBadge.textContent = getApiUrl();
+    
+    // Test connection
+    checkConnection();
+  }
+
+  function openConfigModal() {
+    loadConfigToUI();
+    dom.configModal.classList.add('show');
+  }
+
+  function closeConfigModal() {
+    dom.configModal.classList.remove('show');
+  }
+
+  async function checkConnection() {
+    const c = state.config;
+    setStatus('connected', 'Checking…');
+    dom.testResult.textContent = 'Testing…';
+    dom.testResult.style.color = 'var(--text-secondary)';
+
+    try {
+      let url, headers;
+      if (c.provider === 'ollama') {
+        url = `${c.ollama.baseUrl}/api/tags`;
+        headers = { 'Content-Type': 'application/json' };
+      } else if (c.provider === 'openrouter') {
+        url = 'https://openrouter.ai/api/v1/models';
+        headers = getHeaders();
+      } else {
+        url = `${c.custom.baseUrl}/models`;
+        headers = getHeaders();
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch(url, { headers, signal: controller.signal, mode: 'cors' });
+      clearTimeout(timeoutId);
+      if (res.ok) {
+        setStatus('connected', `${c.provider} ready`);
+        dom.testResult.textContent = '✓ Connected';
+        dom.testResult.style.color = 'var(--green)';
+      } else {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch (err) {
+      setStatus('error', `${c.provider} unreachable`);
+      dom.testResult.textContent = `✗ ${err.message}`;
+      dom.testResult.style.color = 'var(--red)';
+    }
+  }
+
+  // Load saved config on init
+  function loadSavedConfig() {
+    try {
+      const saved = localStorage.getItem('decision-model-config');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        Object.assign(state.config, parsed);
+      }
+    } catch {}
+    dom.endpointBadge.textContent = getApiUrl();
   }
 
   // ── Image Handling ──
@@ -1089,9 +1462,46 @@
     });
   }
 
+  function updateImageSection() {
+    const supports = state.modelSupportsImages;
+    const uploadBtn = dom.btnUploadImage;
+    const urlRow = dom.imageUrlInput.parentElement;
+    const section = document.querySelector('.image-section');
+    const warning = document.getElementById('imageWarning');
+    if (!section) return;
+
+    // Show/hide warning
+    if (warning) {
+      warning.style.display = supports ? 'none' : '';
+    }
+
+    // Show/hide image upload based on model support
+    if (uploadBtn) uploadBtn.style.display = supports ? '' : 'none';
+    if (urlRow) urlRow.style.display = supports ? '' : 'none';
+
+    // Update section title
+    const title = section.querySelector('.section-title');
+    if (title) {
+      title.textContent = supports ? '📎 Images' : '📎 Images (not supported by this model)';
+      title.style.color = supports ? '' : 'var(--red)';
+    }
+
+    // If model doesn't support images, clear existing images
+    if (!supports && state.images.length > 0) {
+      state.images = [];
+      renderImagePreviews();
+      updateRequestPreview();
+    }
+  }
+
   async function handleFileUpload(e) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    if (!state.modelSupportsImages) {
+      showToast('⚠ This model does not support images');
+      dom.fileInput.value = '';
+      return;
+    }
     for (const file of files) {
       if (!file.type.startsWith('image/')) continue;
       const base64 = await readFileAsBase64(file);
@@ -1105,6 +1515,11 @@
   async function handleAddImageUrl() {
     const url = dom.imageUrlInput.value.trim();
     if (!url) return;
+    if (!state.modelSupportsImages) {
+      showToast('⚠ This model does not support images');
+      dom.imageUrlInput.value = '';
+      return;
+    }
     try {
       showToast('Fetching image…');
       const base64 = await fetchImageFromUrl(url);
@@ -1183,10 +1598,17 @@
           ];
         } else if (val === 'score') {
           q.criteria = ['Level 1', 'Level 2'];
+        } else if (val === 'box') {
+          q.criteria = [
+            { key: 'top', value: '' },
+            { key: 'bottom', value: '' },
+            { key: 'left', value: '' },
+            { key: 'right', value: '' }
+          ];
         }
         renderQuestions();
         updateRequestPreview();
-      }, ['noul', 'choice', 'score']);
+      }, ['noul', 'choice', 'score', 'box']);
       card.appendChild(typeField);
 
       // Instructions
@@ -1211,6 +1633,8 @@
         renderChoiceCriteria(card, q, criteriaContainer, idx);
       } else if (q.type === 'score') {
         renderScoreCriteria(card, q, criteriaContainer, idx);
+      } else if (q.type === 'box') {
+        renderBoxCriteria(card, q, criteriaContainer, idx);
       }
 
       card.appendChild(criteriaContainer);
@@ -1335,6 +1759,57 @@
     container.appendChild(addBtn);
   }
 
+  function renderBoxCriteria(card, q, container, idx) {
+    const list = document.createElement('ul');
+    list.className = 'criteria-list';
+
+    const boxLabels = { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' };
+
+    q.criteria.forEach((item, ci) => {
+      const li = document.createElement('li');
+      const label = boxLabels[item.key] || item.key;
+
+      const labelSpan = document.createElement('span');
+      labelSpan.style.cssText = 'font-size:10px;color:var(--text-muted);width:50px;flex-shrink:0;';
+      labelSpan.textContent = label;
+      li.appendChild(labelSpan);
+
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.value = item.value;
+      input.placeholder = `Value for ${label}`;
+      input.addEventListener('input', () => {
+        item.value = input.value;
+        updateRequestPreview();
+      });
+      li.appendChild(input);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'remove-criteria';
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', () => {
+        q.criteria.splice(ci, 1);
+        renderQuestions();
+        updateRequestPreview();
+      });
+      li.appendChild(removeBtn);
+
+      list.appendChild(li);
+    });
+
+    container.appendChild(list);
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn btn-sm btn-secondary btn-add-criteria';
+    addBtn.textContent = '+ Add box coordinate';
+    addBtn.addEventListener('click', () => {
+      q.criteria.push({ key: '', value: '' });
+      renderQuestions();
+      updateRequestPreview();
+    });
+    container.appendChild(addBtn);
+  }
+
   function createField(label, type, value, onChange, options) {
     const wrapper = document.createElement('div');
     wrapper.className = 'field';
@@ -1381,8 +1856,11 @@
       questions: {}
     };
 
-    if (state.images.length > 0) {
+    if (state.images.length > 0 && state.modelSupportsImages) {
       payload.images = state.images;
+    } else if (state.images.length > 0 && !state.modelSupportsImages) {
+      // Strip images from payload for models that don't support them
+      showToast('⚠ Images removed — model does not support images');
     }
 
     state.questions.forEach(q => {
@@ -1403,6 +1881,11 @@
         question.criteria = criteria;
       } else if (q.type === 'score') {
         question.criteria = q.criteria;
+      } else if (q.type === 'box') {
+        // Convert array of {key, value} to dict, skip empty keys
+        const criteria = {};
+        q.criteria.forEach(item => { if (item.key) criteria[item.key] = item.value; });
+        question.criteria = criteria;
       }
 
       payload.questions[q.name] = question;
@@ -1440,8 +1923,13 @@
 
   function buildCurlCommand() {
     const payload = buildRequestPayload();
-    const jsonStr = JSON.stringify(payload);
-    return `curl ${state.ollamaBase}/v1/systemone \\\n  -H "Content-Type: application/json" \\\n  -d '${jsonStr}'`;
+    const requestBody = buildRequestBody(payload);
+    const jsonStr = JSON.stringify(requestBody);
+    const url = getApiUrl();
+    const headers = getHeaders();
+    const headerStr = Object.entries(headers)
+      .map(([k, v]) => `  -H "${k}: ${v}"`).join(' \\n');
+    return `curl ${url} \\n${headerStr} \\n  -d '${jsonStr}'`;
   }
 
   // ── Send Request ──
@@ -1457,12 +1945,15 @@
     setStatus('connected', 'Sending…');
 
     const startTime = performance.now();
+    const requestBody = buildRequestBody(payload);
+    const url = getApiUrl();
+    const headers = getHeaders();
 
     try {
-      const res = await fetch(`${state.ollamaBase}/v1/systemone`, {
+      const res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        headers,
+        body: JSON.stringify(requestBody),
       });
 
       if (!res.ok) {
@@ -1473,10 +1964,12 @@
       const data = await res.json();
       const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
 
-      state.lastResponse = data;
+      // Parse response based on format
+      const parsed = parseResponse(data);
+      state.lastResponse = parsed;
 
       // Display structured answers
-      renderAnswers(data);
+      renderAnswers(parsed);
 
       // Show meta
       dom.responseMeta.style.display = 'flex';
@@ -1486,7 +1979,7 @@
         ? `in:${data.usage.input_tokens} out:${data.usage.output_tokens}`
         : '';
 
-      setStatus('connected', 'Ollama ready');
+      setStatus('connected', `${state.config.provider} ready`);
       showToast('Request complete');
 
     } catch (err) {
@@ -1563,6 +2056,13 @@
             html += '</div>';
           }
           html += '</div>';
+        }
+      } else if (answer.type === 'box') {
+        const box = answer.box;
+        if (box) {
+          html += `<div class="answer-result">Box: <span class="answer-score">top:${box.top ?? '?'} bottom:${box.bottom ?? '?'} left:${box.left ?? '?'} right:${box.right ?? '?'}</span></div>`;
+        } else {
+          html += `<div class="answer-result">No box answer</div>`;
         }
       }
 
@@ -1642,15 +2142,25 @@
     copyToClipboard(buildCurlCommand());
   });
 
-  // Model selector sync
-  dom.modelSelect.addEventListener('change', () => {
-    state.model = dom.modelSelect.value;
-    dom.modelInput.value = state.model;
-    updateRequestPreview();
+  // ── Config Modal Events ──
+  dom.btnConfig.addEventListener('click', openConfigModal);
+  dom.configModalClose.addEventListener('click', closeConfigModal);
+  dom.configCancel.addEventListener('click', closeConfigModal);
+  dom.configSave.addEventListener('click', saveConfigFromUI);
+  dom.providerSelect.addEventListener('change', () => {
+    showProviderConfig(dom.providerSelect.value);
+  });
+  dom.btnTestConnection.addEventListener('click', checkConnection);
+
+  // Close modal on overlay click
+  dom.configModal.addEventListener('click', (e) => {
+    if (e.target === dom.configModal) closeConfigModal();
   });
 
   dom.modelInput.addEventListener('input', () => {
     state.model = dom.modelInput.value;
+    state.modelSupportsImages = modelSupportsImages(state.model);
+    updateImageSection();
     updateRequestPreview();
   });
 
@@ -1667,6 +2177,11 @@
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       sendRequest();
+    }
+    // Ctrl+, to open config
+    if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+      e.preventDefault();
+      openConfigModal();
     }
   });
 
@@ -1752,14 +2267,21 @@
   })();
 
   // ── Init ──
+  // Load saved config
+  loadSavedConfig();
+
+  // Detect image support for current model
+  state.modelSupportsImages = modelSupportsImages(state.model);
+
   // Add one default question
   state.questions.push(createQuestionTemplate());
   renderQuestions();
+  updateImageSection();
   updateRequestPreview();
-  checkOllama();
+  checkConnection();
 
   // Re-check every 10 seconds
-  setInterval(checkOllama, 10000);
+  setInterval(checkConnection, 10000);
 
 })();
 </script>
