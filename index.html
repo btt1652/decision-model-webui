@@ -1876,15 +1876,6 @@
 
   // ── Request Preview ──
   function buildRequestPayload() {
-    // If there's a persisted/edited request JSON, use it
-    if (editedRequestJSON) {
-      try {
-        return JSON.parse(editedRequestJSON);
-      } catch {
-        // Invalid JSON, fall through to form-based build
-      }
-    }
-
     const payload = {
       model: dom.modelInput.value.trim() || state.model,
       state: dom.stateInput.value.trim(),
@@ -1952,19 +1943,9 @@
     const payload = buildRequestPayload();
     const jsonStr = JSON.stringify(payload, null, 2);
     if (!isEditingRequest) {
-      // In view mode: always show current JSON
-      editedRequestJSON = jsonStr;
       dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(jsonStr);
-      // If user hasn't manually edited the JSON, persist the form-based JSON
-      if (!userEditedJSON) {
-        localStorage.setItem('decision-model-request-json', editedRequestJSON);
-      }
     } else {
-      // In edit mode: sync textarea only if user hasn't typed
-      if (dom.requestJsonPreview.value === editedRequestJSON || !dom.requestJsonPreview.value.trim()) {
-        dom.requestJsonPreview.value = jsonStr;
-        editedRequestJSON = jsonStr;
-      }
+      dom.requestJsonPreview.value = jsonStr;
     }
     if (dom.curlOutput) {
       dom.curlOutput.textContent = buildCurlCommand();
@@ -2207,16 +2188,13 @@
 
   // Toggle edit/view mode for request JSON
   let isEditingRequest = false;
-  let userEditedJSON = false;
-  let editedRequestJSON = '';
   dom.btnEditRequest.addEventListener('click', () => {
     isEditingRequest = !isEditingRequest;
     if (isEditingRequest) {
       // Switch to edit mode: get raw JSON from view mode
       dom.requestJsonPreviewView.style.display = 'none';
       dom.requestJsonPreview.style.display = 'block';
-      // Use the stored edited JSON or fall back to current view text
-      dom.requestJsonPreview.value = editedRequestJSON || dom.requestJsonPreviewView.textContent;
+      dom.requestJsonPreview.value = dom.requestJsonPreviewView.textContent;
       dom.requestJsonPreview.focus();
       dom.btnEditRequest.textContent = '📋 View';
       dom.btnEditRequest.title = 'Switch to view mode';
@@ -2226,10 +2204,8 @@
       dom.requestJsonPreviewView.style.display = 'block';
       try {
         const edited = JSON.parse(dom.requestJsonPreview.value);
-        editedRequestJSON = JSON.stringify(edited, null, 2);
-        localStorage.setItem('decision-model-request-json', editedRequestJSON);
-        userEditedJSON = true;
-        dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(editedRequestJSON);
+        const formatted = JSON.stringify(edited, null, 2);
+        dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(formatted);
         dom.btnEditRequest.textContent = '✏ Edit';
         dom.btnEditRequest.title = 'Edit request JSON';
         showToast('Request JSON reformatted');
@@ -2238,11 +2214,6 @@
         isEditingRequest = true;
       }
     }
-  });
-
-  // Mark user as editing when they type in the textarea
-  dom.requestJsonPreview.addEventListener('input', () => {
-    userEditedJSON = true;
   });
 
   dom.btnCopyRequest.addEventListener('click', () => {
@@ -2381,44 +2352,9 @@
     setupDivider(dom.panelDivider2, middlePanel, rightPanel, leftPanel);
   })();
 
-  // ── Sync form fields from a JSON payload ──
-  function syncFormFromJSON(payload) {
-    if (payload.model) dom.modelInput.value = payload.model;
-    if (payload.state) dom.stateInput.value = payload.state;
-    if (payload.images && Array.isArray(payload.images)) {
-      state.images = payload.images;
-      renderImagePreviews();
-    }
-    if (payload.questions && typeof payload.questions === 'object') {
-      // Clear existing questions
-      state.questions = [];
-      for (const [name, q] of Object.entries(payload.questions)) {
-        state.questions.push({
-          name,
-          type: q.type,
-          instructions: q.instructions,
-          criteria: q.criteria || []
-        });
-      }
-      renderQuestions();
-    }
-    state.modelSupportsImages = modelSupportsImages(dom.modelInput.value);
-    updateImageSection();
-  }
-
   // ── Init ──
   // Load saved config
   loadSavedConfig();
-
-  // Load persisted request JSON
-  try {
-    const savedRequestJSON = localStorage.getItem('decision-model-request-json');
-    if (savedRequestJSON) {
-      editedRequestJSON = savedRequestJSON;
-      // Sync form fields from persisted JSON
-      syncFormFromJSON(JSON.parse(editedRequestJSON));
-    }
-  } catch {}
 
   // Detect image support for current model
   state.modelSupportsImages = modelSupportsImages(state.model);
