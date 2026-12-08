@@ -1943,9 +1943,14 @@
     const payload = buildRequestPayload();
     const jsonStr = JSON.stringify(payload, null, 2);
     if (!isEditingRequest) {
+      editedRequestJSON = jsonStr;
       dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(jsonStr);
     } else {
-      dom.requestJsonPreview.value = jsonStr;
+      // Only update textarea if user hasn't started editing
+      if (dom.requestJsonPreview.value === editedRequestJSON || !dom.requestJsonPreview.value.trim()) {
+        dom.requestJsonPreview.value = jsonStr;
+        editedRequestJSON = jsonStr;
+      }
     }
     if (dom.curlOutput) {
       dom.curlOutput.textContent = buildCurlCommand();
@@ -2188,29 +2193,31 @@
 
   // Toggle edit/view mode for request JSON
   let isEditingRequest = false;
+  let editedRequestJSON = '';
   dom.btnEditRequest.addEventListener('click', () => {
     isEditingRequest = !isEditingRequest;
     if (isEditingRequest) {
+      // Switch to edit mode: get raw JSON from view mode
       dom.requestJsonPreviewView.style.display = 'none';
       dom.requestJsonPreview.style.display = 'block';
-      dom.requestJsonPreview.value = dom.requestJsonPreviewView.textContent;
+      // Use the stored edited JSON or fall back to current view text
+      dom.requestJsonPreview.value = editedRequestJSON || dom.requestJsonPreviewView.textContent;
       dom.requestJsonPreview.focus();
       dom.btnEditRequest.textContent = '📋 View';
       dom.btnEditRequest.title = 'Switch to view mode';
     } else {
+      // Switch to view mode: parse, reformat, and syntax highlight
       dom.requestJsonPreview.style.display = 'none';
       dom.requestJsonPreviewView.style.display = 'block';
       try {
         const edited = JSON.parse(dom.requestJsonPreview.value);
-        // Reformat and syntax highlight the JSON
-        const formatted = JSON.stringify(edited, null, 2);
-        dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(formatted);
+        editedRequestJSON = JSON.stringify(edited, null, 2);
+        dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(editedRequestJSON);
         dom.btnEditRequest.textContent = '✏ Edit';
         dom.btnEditRequest.title = 'Edit request JSON';
         showToast('Request JSON reformatted');
       } catch (e) {
-        // Revert to last valid JSON
-        showToast('Invalid JSON — reverted');
+        showToast('Invalid JSON — reverted to last valid');
         isEditingRequest = true;
       }
     }
