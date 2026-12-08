@@ -2216,8 +2216,7 @@
         dom.btnEditRequest.title = 'Edit request JSON';
         showToast('Request JSON updated');
       } catch (e) {
-        showToast('✗ Invalid JSON: ' + e.message);
-        // Stay in edit mode so user can fix the error
+        showToast('Invalid JSON — reverted to last valid');
         isEditingRequest = true;
       }
     }
