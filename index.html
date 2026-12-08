@@ -2397,6 +2397,31 @@
     return false;
   }
 
+  // ── Sync form fields from a JSON payload ──
+  function syncFormFromJSON(payload) {
+    if (payload.model) dom.modelInput.value = payload.model;
+    if (payload.state !== undefined) dom.stateInput.value = payload.state;
+    if (payload.images && Array.isArray(payload.images)) {
+      state.images = payload.images;
+      renderImagePreviews();
+    }
+    if (payload.questions && typeof payload.questions === 'object') {
+      // Convert questions object to array format
+      state.questions = [];
+      for (const [name, q] of Object.entries(payload.questions)) {
+        state.questions.push({
+          name,
+          type: q.type,
+          instructions: q.instructions,
+          criteria: q.criteria || []
+        });
+      }
+      renderQuestions();
+    }
+    state.modelSupportsImages = modelSupportsImages(dom.modelInput.value);
+    updateImageSection();
+  }
+
   // ── Init ──
   // Load saved config
   loadSavedConfig();
