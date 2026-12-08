@@ -1950,6 +1950,7 @@
       if (dom.requestJsonPreview.value === editedRequestJSON || !dom.requestJsonPreview.value.trim()) {
         dom.requestJsonPreview.value = jsonStr;
         editedRequestJSON = jsonStr;
+        localStorage.setItem('decision-model-request-json', editedRequestJSON);
       }
     }
     if (dom.curlOutput) {
@@ -2212,6 +2213,7 @@
       try {
         const edited = JSON.parse(dom.requestJsonPreview.value);
         editedRequestJSON = JSON.stringify(edited, null, 2);
+        localStorage.setItem('decision-model-request-json', editedRequestJSON);
         dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(editedRequestJSON);
         dom.btnEditRequest.textContent = '✏ Edit';
         dom.btnEditRequest.title = 'Edit request JSON';
@@ -2362,6 +2364,14 @@
   // ── Init ──
   // Load saved config
   loadSavedConfig();
+
+  // Load persisted request JSON
+  try {
+    const savedRequestJSON = localStorage.getItem('decision-model-request-json');
+    if (savedRequestJSON) {
+      editedRequestJSON = savedRequestJSON;
+    }
+  } catch {}
 
   // Detect image support for current model
   state.modelSupportsImages = modelSupportsImages(state.model);
