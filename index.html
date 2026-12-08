@@ -2210,11 +2210,14 @@
         const edited = JSON.parse(dom.requestJsonPreview.value);
         const formatted = JSON.stringify(edited, null, 2);
         dom.requestJsonPreviewView.innerHTML = syntaxHighlightJSON(formatted);
+        // Sync form fields from edited JSON
+        syncFormFromJSON(edited);
         dom.btnEditRequest.textContent = '✏ Edit';
         dom.btnEditRequest.title = 'Edit request JSON';
-        showToast('Request JSON reformatted');
+        showToast('Request JSON updated');
       } catch (e) {
-        showToast('Invalid JSON — reverted to last valid');
+        showToast('✗ Invalid JSON: ' + e.message);
+        // Stay in edit mode so user can fix the error
         isEditingRequest = true;
       }
     }
