@@ -1952,6 +1952,8 @@
     if (dom.curlOutput) {
       dom.curlOutput.textContent = buildCurlCommand();
     }
+    // Persist form state to localStorage
+    saveFormState();
   }
 
   function buildCurlCommand() {
@@ -2250,10 +2252,14 @@
     state.modelSupportsImages = modelSupportsImages(state.model);
     updateImageSection();
     updateRequestPreview();
+    saveFormState();
   });
 
   // State input updates preview live
-  dom.stateInput.addEventListener('input', updateRequestPreview);
+  dom.stateInput.addEventListener('input', () => {
+    updateRequestPreview();
+    saveFormState();
+  });
 
   // Tab switching
   $$('.response-tab').forEach(tab => {
@@ -2354,15 +2360,57 @@
     setupDivider(dom.panelDivider2, middlePanel, rightPanel, leftPanel);
   })();
 
+  // ── Persistence Helpers ──
+  function saveFormState() {
+    try {
+      const formData = {
+        model: dom.modelInput.value,
+        state: dom.stateInput.value,
+        questions: state.questions.map(q => ({
+          name: q.name,
+          type: q.type,
+          instructions: q.instructions,
+          criteria: q.criteria
+        })),
+        images: state.images
+      };
+      localStorage.setItem('decision-model-form-state', JSON.stringify(formData));
+    } catch {}
+  }
+
+  function loadFormState() {
+    try {
+      const saved = localStorage.getItem('decision-model-form-state');
+      if (saved) {
+        const formData = JSON.parse(saved);
+        if (formData.model) dom.modelInput.value = formData.model;
+        if (formData.state) dom.stateInput.value = formData.state;
+        if (formData.questions && formData.questions.length > 0) {
+          state.questions = formData.questions;
+        }
+        if (formData.images && formData.images.length > 0) {
+          state.images = formData.images;
+        }
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
   // ── Init ──
   // Load saved config
   loadSavedConfig();
 
+  // Load persisted form state (overrides defaults)
+  const hasFormState = loadFormState();
+
   // Detect image support for current model
   state.modelSupportsImages = modelSupportsImages(state.model);
 
-  // Add one default question
-  state.questions.push(createQuestionTemplate());
+  // Add one default question only if no persisted questions
+  if (state.questions.length === 0) {
+    state.questions.push(createQuestionTemplate());
+  }
   renderQuestions();
   updateImageSection();
   updateRequestPreview();
